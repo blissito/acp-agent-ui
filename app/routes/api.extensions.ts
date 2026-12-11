@@ -2,6 +2,8 @@ import { data } from "react-router";
 import type { Route } from "./+types/api.extensions";
 import { changeSessionExtension, listClientExtensions, listSessionExtensions } from "~/.server/acp";
 import { extensionStore, parseExtension } from "~/.server/extensions";
+import { requireAdmin } from "~/.server/admin-gate";
+import { demoEnabled } from "~/.server/demo";
 import { assertSameOrigin } from "~/.server/request-validation";
 
 async function respond(intent: string | null, error: string | null = null, status = 200) {
@@ -13,9 +15,12 @@ async function respond(intent: string | null, error: string | null = null, statu
   });
 }
 
-export function loader() { return respond(null); }
+function requireOwnerInDemo(request: Request) { if (demoEnabled()) requireAdmin(request); }
+
+export function loader({ request }: Route.LoaderArgs) { requireOwnerInDemo(request); return respond(null); }
 
 export async function action({ request }: Route.ActionArgs) {
+  requireOwnerInDemo(request);
   if (request.method !== "POST") return respond(null, "Método no permitido", 405);
   try { assertSameOrigin(request); }
   catch { return respond(null, "Solicitud de otro origen rechazada", 403); }

@@ -9,18 +9,23 @@
  */
 import { useI18n } from "~/i18n";
 import { useRef, useState } from "react";
-import { Link, useLoaderData, useRevalidator } from "react-router";
+import { Link, redirect, useLoaderData, useRevalidator } from "react-router";
 import { Puzzle, Trash2 } from "lucide-react";
 import { MainPanelLayout } from "~/components/Layout/MainPanelLayout";
 import { Switch } from "~/components/ui/switch";
 import { listClientExtensions, listSessionExtensions } from "~/.server/acp";
 import { demoEnabled } from "~/.server/demo";
+import { adminGate } from "~/.server/admin-gate";
 import type { ExtensionSummary } from "~/.server/extensions";
 
 type Transport = "stdio" | "http";
 
-export async function loader() {
-  if (demoEnabled()) return { demo: true, declaradas: await listClientExtensions(), reportadas: null };
+export async function loader({ request }: { request: Request }) {
+  if (demoEnabled()) {
+    const gate = adminGate(request);
+    if (!gate.ok) return { demo: true, declaradas: await listClientExtensions(), reportadas: null };
+    if (gate.setCookie) throw redirect("/extensions", { headers: { "Set-Cookie": gate.setCookie } });
+  }
   const [declaradas, reportadas] = await Promise.all([listClientExtensions(), listSessionExtensions()]);
   return { demo: false, declaradas, reportadas };
 }
